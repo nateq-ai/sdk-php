@@ -45,7 +45,10 @@ final class Nateq implements JsonSerializable
     public const DEFAULT_BASE_URL = 'https://api.nateq.io/api/v1';
 
     /** Recognised API-key prefixes, mirroring the API's own validation. */
-    private const KEY_PREFIXES = ['tg_live_', 'tg_test_'];
+    private const KEY_PREFIXES = ['nq_live_', 'nq_test_'];
+
+    /** Prefixes of keys issued before the rename. The API still accepts them. */
+    private const LEGACY_KEY_PREFIXES = ['tg_live_', 'tg_test_'];
 
     private const MIN_KEY_LENGTH = 50;
 
@@ -123,7 +126,7 @@ final class Nateq implements JsonSerializable
         // Validate locally so an obviously bad key fails fast, without a
         // round-trip that would put the credential on the wire.
         $hasPrefix = false;
-        foreach (self::KEY_PREFIXES as $prefix) {
+        foreach ([...self::KEY_PREFIXES, ...self::LEGACY_KEY_PREFIXES] as $prefix) {
             if (str_starts_with($key, $prefix)) {
                 $hasPrefix = true;
                 break;

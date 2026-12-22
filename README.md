@@ -95,7 +95,7 @@ Create an API key in the dashboard under **Settings → API keys**. It needs:
 Put it in your environment:
 
 ```bash
-NATEQ_API_KEY=tg_live_…
+NATEQ_API_KEY=nq_live_…
 ```
 
 The SDK reads `NATEQ_API_KEY` by default. To pass it explicitly — from a secret manager,
@@ -435,7 +435,7 @@ $fake = new class implements HttpClient {
     }
 };
 
-$nateq = new Nateq(apiKey: 'tg_test_…', httpClient: $fake);
+$nateq = new Nateq(apiKey: 'nq_test_…', httpClient: $fake);
 ```
 
 In Laravel, bind it and the container-resolved client picks it up — facade included:

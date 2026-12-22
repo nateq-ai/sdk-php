@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 final class ClientTest extends TestCase
 {
-    private const KEY = 'tg_live_'.self::FILLER;
+    private const KEY = 'nq_live_'.self::FILLER;
     private const FILLER = 'abcdefghijklmnopqrstuvwxyz0123456789abcdefghij';
 
     protected function setUp(): void
@@ -38,7 +38,7 @@ final class ClientTest extends TestCase
 
     public function test_an_explicit_key_beats_the_environment(): void
     {
-        $_ENV['NATEQ_API_KEY'] = 'tg_live_'.str_repeat('z', 48);
+        $_ENV['NATEQ_API_KEY'] = 'nq_live_'.str_repeat('z', 48);
 
         $client = new Nateq(apiKey: self::KEY, httpClient: new FakeHttpClient());
 
@@ -64,7 +64,7 @@ final class ClientTest extends TestCase
     public function test_it_rejects_a_key_with_the_wrong_prefix(): void
     {
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('tg_live_ or tg_test_');
+        $this->expectExceptionMessage('nq_live_ or nq_test_');
 
         new Nateq(apiKey: 'sk_live_'.self::FILLER, httpClient: new FakeHttpClient());
     }
@@ -74,14 +74,23 @@ final class ClientTest extends TestCase
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('too short');
 
-        new Nateq(apiKey: 'tg_live_abc', httpClient: new FakeHttpClient());
+        new Nateq(apiKey: 'nq_live_abc', httpClient: new FakeHttpClient());
     }
 
     public function test_it_accepts_a_test_key(): void
     {
-        $client = new Nateq(apiKey: 'tg_test_'.self::FILLER, httpClient: new FakeHttpClient());
+        $client = new Nateq(apiKey: 'nq_test_'.self::FILLER, httpClient: new FakeHttpClient());
 
         $this->assertSame(Nateq::DEFAULT_BASE_URL, $client->baseUrl);
+    }
+
+    public function test_it_accepts_keys_issued_before_the_prefix_changed(): void
+    {
+        foreach (['tg_live_', 'tg_test_'] as $prefix) {
+            $client = new Nateq(apiKey: $prefix.self::FILLER, httpClient: new FakeHttpClient());
+
+            $this->assertSame(Nateq::DEFAULT_BASE_URL, $client->baseUrl);
+        }
     }
 
     public function test_it_defaults_to_the_production_base_url(): void

@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 
 final class EmailsTest extends TestCase
 {
-    private const KEY = 'tg_live_abcdefghijklmnopqrstuvwxyz0123456789abcdefghij';
+    private const KEY = 'nq_live_abcdefghijklmnopqrstuvwxyz0123456789abcdefghij';
 
     protected function setUp(): void
     {

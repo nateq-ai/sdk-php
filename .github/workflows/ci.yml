@@ -97,7 +97,7 @@ jobs:
         run: |
           php -r '
             require "vendor/autoload.php";
-            $c = new Nateq\Sdk\Nateq(apiKey: "tg_live_" . str_repeat("a", 48));
+            $c = new Nateq\Sdk\Nateq(apiKey: "nq_live_" . str_repeat("a", 48));
             if (!$c->emails() instanceof Nateq\Sdk\Resources\Emails) { exit(1); }
             echo "ok: constructed without dev dependencies\n";
           '
