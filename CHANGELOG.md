@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/nateq-ai/sdk-php/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* add contacts, conversations, WhatsApp, files and webhooks ([#3](https://github.com/nateq-ai/sdk-php/issues/3)) ([0ca2b20](https://github.com/nateq-ai/sdk-php/commit/0ca2b203ea735245b9165a9d44271a47cd000fd1))
+
 ## [0.2.0](https://github.com/nateq-ai/sdk-php/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
