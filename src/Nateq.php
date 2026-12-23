@@ -10,7 +10,12 @@ use Nateq\Sdk\Http\CurlHttpClient;
 use Nateq\Sdk\Http\HttpClient;
 use Nateq\Sdk\Http\Redactor;
 use Nateq\Sdk\Http\Transport;
+use Nateq\Sdk\Resources\Contacts;
+use Nateq\Sdk\Resources\Conversations;
 use Nateq\Sdk\Resources\Emails;
+use Nateq\Sdk\Resources\Files;
+use Nateq\Sdk\Resources\Webhooks;
+use Nateq\Sdk\Resources\WhatsApp;
 
 /**
  * The Nateq API client.
@@ -58,6 +63,16 @@ final class Nateq implements JsonSerializable
 
     private readonly Emails $emails;
 
+    private readonly Contacts $contacts;
+
+    private readonly Conversations $conversations;
+
+    private readonly Files $files;
+
+    private readonly Webhooks $webhooks;
+
+    private readonly WhatsApp $whatsapp;
+
     /**
      * @param string|null     $apiKey     Defaults to the NATEQ_API_KEY environment variable.
      * @param string|null     $baseUrl    Defaults to NATEQ_BASE_URL, then production.
@@ -94,12 +109,47 @@ final class Nateq implements JsonSerializable
         );
 
         $this->emails = new Emails($transport);
+        $this->contacts = new Contacts($transport);
+        $this->conversations = new Conversations($transport);
+        $this->files = new Files($transport);
+        $this->webhooks = new Webhooks($transport);
+        $this->whatsapp = new WhatsApp($transport);
     }
 
     /** Outbound email: send, get, list. */
     public function emails(): Emails
     {
         return $this->emails;
+    }
+
+    /** Contacts: list, create, upsert, update, delete. */
+    public function contacts(): Contacts
+    {
+        return $this->contacts;
+    }
+
+    /** Conversations on every channel: list, read, reply, close, reopen. */
+    public function conversations(): Conversations
+    {
+        return $this->conversations;
+    }
+
+    /** Files: upload, look up, download, delete. */
+    public function files(): Files
+    {
+        return $this->files;
+    }
+
+    /** Webhook subscriptions. To check a delivery you received, see {@see Webhook::verify()}. */
+    public function webhooks(): Webhooks
+    {
+        return $this->webhooks;
+    }
+
+    /** WhatsApp template messages, which can start a conversation. */
+    public function whatsapp(): WhatsApp
+    {
+        return $this->whatsapp;
     }
 
     /** Last four characters of the key, for logging which key is in use. */

@@ -131,13 +131,9 @@ final class Emails
      */
     public function get(string $id): OutboundEmail
     {
-        if (trim($id) === '') {
-            throw new ValidationException('`id` is required.');
-        }
-
         $data = $this->transport->request(
             method: 'GET',
-            path: '/outbound-emails/'.rawurlencode($id),
+            path: '/outbound-emails/'.Transport::pathSegment($id),
             retryOnAmbiguousFailure: true,
         );
 
