@@ -45,7 +45,7 @@ abstract class Resource
     /** Validates an id and encodes it for use in a path. */
     protected static function id(string $id): string
     {
-        return rawurlencode(self::required('id', $id));
+        return Transport::pathSegment($id);
     }
 
     protected static function required(string $name, string $value): string
@@ -60,6 +60,14 @@ abstract class Resource
     /** @return array<string, string> */
     protected static function idempotency(?string $key): array
     {
-        return $key === null ? [] : ['Idempotency-Key' => $key];
+        if ($key === null) {
+            return [];
+        }
+        // The same rule the API applies.
+        if (preg_match('/^[\x21-\x7E]{1,255}$/D', $key) !== 1) {
+            throw new ValidationException('`idempotencyKey` must be 1 to 255 printable ASCII characters without spaces.');
+        }
+
+        return ['Idempotency-Key' => $key];
     }
 }

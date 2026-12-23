@@ -118,6 +118,23 @@ final class Transport
     }
 
     /**
+     * Encodes an id for use as one path segment.
+     *
+     * `.` and `..` survive URL encoding, and would send the request to another endpoint.
+     */
+    public static function pathSegment(string $id): string
+    {
+        if (trim($id) === '') {
+            throw new ValidationException('`id` is required.');
+        }
+        if ($id === '.' || $id === '..') {
+            throw new ValidationException('`id` is not valid.');
+        }
+
+        return rawurlencode($id);
+    }
+
+    /**
      * Uploads bytes to a presigned storage URL.
      *
      * The API key is not sent: storage is a different host. The URL is itself a

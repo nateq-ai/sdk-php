@@ -192,4 +192,40 @@ final class ContactsTest extends ClientTestCase
             $this->assertSame(2, $http->callCount());
         }
     }
+
+    public function test_ids_cannot_point_at_another_endpoint(): void
+    {
+        [$nateq, $http] = $this->client([]);
+
+        foreach (['.', '..', ' '] as $id) {
+            foreach ([
+                static fn () => $nateq->contacts()->delete($id),
+                static fn () => $nateq->conversations()->close($id),
+                static fn () => $nateq->emails()->get($id),
+            ] as $call) {
+                try {
+                    $call();
+                    $this->fail('expected an exception');
+                } catch (ValidationException) {
+                    $this->addToAssertionCount(1);
+                }
+            }
+        }
+        $this->assertSame(0, $http->callCount());
+    }
+
+    public function test_idempotency_keys_cannot_add_headers(): void
+    {
+        [$nateq, $http] = $this->client([]);
+
+        foreach (["k\r\nX-Evil: 1", "k\n", '', 'has space', str_repeat('k', 256)] as $key) {
+            try {
+                $nateq->contacts()->create(source: 'api', idempotencyKey: $key);
+                $this->fail('expected an exception');
+            } catch (ValidationException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->assertSame(0, $http->callCount());
+    }
 }

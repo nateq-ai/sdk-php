@@ -149,4 +149,16 @@ final class FilesTest extends ClientTestCase
         $nateq->files()->delete('f1');
         $this->assertRequest($http, 'DELETE', '/files/f1');
     }
+
+    public function test_content_type_cannot_add_headers(): void
+    {
+        [$nateq, $http] = $this->client([self::presigned()]);
+
+        try {
+            $nateq->files()->uploadContents('x', 'a.pdf', "application/pdf\r\nX-Evil: 1");
+            $this->fail('expected an exception');
+        } catch (ValidationException) {
+            $this->assertSame(1, $http->callCount());
+        }
+    }
 }
