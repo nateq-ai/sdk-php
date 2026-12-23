@@ -6,7 +6,8 @@
 [![License](https://img.shields.io/packagist/l/nateq/sdk.svg?style=flat-square)](LICENSE)
 
 The official PHP client for the [Nateq](https://nateq.io) API, with first-class Laravel support.
-Send transactional email from your application and look up what happened to it.
+Send email and WhatsApp messages, reply to customers, sync contacts, upload files and
+receive webhooks.
 
 Zero required dependencies, typed results, and an HTTP layer you can swap out in tests.
 
@@ -22,6 +23,11 @@ Zero required dependencies, typed results, and an HTTP layer you can swap out in
 - [Authentication](#authentication)
 - [Sending email](#sending-email)
 - [Reading email](#reading-email)
+- [Contacts](#contacts)
+- [Conversations](#conversations)
+- [WhatsApp templates](#whatsapp-templates)
+- [Files](#files)
+- [Webhooks](#webhooks)
 - [Errors](#errors)
 - [Retries and duplicate sends](#retries-and-duplicate-sends)
 - [Laravel](#laravel)
@@ -85,12 +91,21 @@ class WelcomeMailer
 
 ## Authentication
 
-Create an API key in the dashboard under **Settings → API keys**. It needs:
+Create an API key in the dashboard under **Settings → API keys**. Give it only the scopes
+you use:
 
 | Scope | Grants |
 | --- | --- |
 | `emails:send` | Sending mail |
 | `emails:read` | Looking sends up (`get`, `list`) |
+| `contacts:read` | Listing contacts |
+| `contacts:write` | Creating, updating and deleting contacts |
+| `conversations:read` | Reading conversations and messages |
+| `conversations:write` | Replying, closing, reopening |
+| `templates:write` | Sending WhatsApp templates |
+| `files:read` | Looking files up, download links |
+| `files:write` | Uploading and deleting files |
+| `webhooks:manage` | Everything under `webhooks()` |
 
 Put it in your environment:
 
@@ -159,7 +174,7 @@ $nateq->emails()->send(
     ticketId: '…',                       // link the send to a ticket…
     conversationId: '…',                 // …a conversation…
     contactId: '…',                      // …or a contact
-    attachmentIds: ['…'],                // ids of previously uploaded files
+    attachmentIds: [$file->id],          // from $nateq->files()->upload()
     headers: ['X-Campaign' => 'q3'],
 );
 ```
@@ -229,6 +244,187 @@ do {
 The API returns more fields than the SDK models. Anything not promoted to a property is
 still available on `$email->raw`, so a newly added field works without an SDK upgrade.
 
+## Contacts
+
+Use `upsert()` to sync contacts from your own system. It matches on `externalId`, then
+`email`, then `phone`, and creates the contact when nothing matches:
+
+```php
+$result = $nateq->contacts()->upsert(
+    externalId: 'crm-1042',
+    email: 'sara@example.com',
+    name: 'Sara',
+    customFields: ['plan' => 'gold'],
+);
+
+$result->id;
+$result->created; // false when an existing contact was updated
+$result->warning; // set when some custom fields or tags could not be saved
+```
+
+Up to 1000 at a time. A bad row does not throw, so check for failures:
+
+```php
+$batch = $nateq->contacts()->upsertBatch([
+    ['externalId' => 'crm-1', 'email' => 'a@example.com'],
+    ['externalId' => 'crm-2', 'phone' => '+966500000000'],
+]);
+
+foreach ($batch->results as $row) {
+    if ($row->errorCode !== null) {
+        Log::warning("Row {$row->index}: {$row->errorMessage}");
+    }
+}
+```
+
+The rest:
+
+```php
+$page = $nateq->contacts()->list(search: 'sara', hasEmail: true, page: 1, pageSize: 50);
+foreach ($page as $contact) {
+    echo $contact->name;
+}
+$page->total;
+$page->nextPage(); // ?int — pass to list(page: …)
+
+$nateq->contacts()->create(source: 'website', email: 'sara@example.com');
+$nateq->contacts()->update($id, isVip: true); // changes only what you pass
+$nateq->contacts()->delete($id);
+```
+
+## Conversations
+
+```php
+$page = $nateq->conversations()->list(status: 'open', channel: 'whatsapp', limit: 20);
+
+foreach ($page as $conversation) {
+    echo $conversation->contact?->name;
+}
+
+$older = $nateq->conversations()->list(status: 'open', channel: 'whatsapp', before: $page->nextCursor());
+```
+
+`status` is `open`, `pending`, `snoozed` or `resolved`. You see only what the owner of the
+API key may see in the inbox.
+
+Read messages. The first page holds the latest ones, oldest first within the page:
+
+```php
+$page = $nateq->conversations()->messages($id);
+
+foreach ($page as $message) {
+    if ($message->isInternal) {
+        continue; // a note only your team may see
+    }
+    echo $message->content;
+}
+
+// Later: only what has arrived since.
+$new = $nateq->conversations()->messages($id, after: $page->newestCursor);
+```
+
+> **Messages include internal notes.** Check `isInternal` before showing them to a customer.
+
+Reply, close and reopen:
+
+```php
+$nateq->conversations()->reply($id, 'Your order has shipped.', fileIds: [$file->id]);
+$nateq->conversations()->close($id);
+$nateq->conversations()->reopen($id);
+```
+
+A reply is posted as the teammate who owns the API key, and **it pauses the AI agent on that
+conversation**. `reply()` cannot start a conversation. On WhatsApp, a template does that.
+
+## WhatsApp templates
+
+Send an approved template to start a conversation. It returns the WhatsApp message id:
+
+```php
+$messageId = $nateq->whatsapp()->sendTemplate(
+    from: '+966500000000',        // one of your connected numbers
+    phoneNumber: '+966511111111',
+    templateName: 'order_update', // as named in WhatsApp Manager
+    language: 'en',
+    bodyParameters: ['Sara', 'A-100'],
+    contactName: 'Sara',
+    idempotencyKey: 'order-A-100-shipped',
+);
+```
+
+For an authentication template, pass `otpCode` and no other parameters.
+
+## Files
+
+Upload a file, then attach it to an email or a reply:
+
+```php
+$file = $nateq->files()->upload('/path/to/invoice.pdf');
+// or, for bytes you already have:
+$file = $nateq->files()->uploadContents($pdf, 'invoice.pdf');
+
+$nateq->emails()->send(
+    toEmails: ['customer@example.com'],
+    subject: 'Your invoice',
+    htmlBody: '<p>Attached.</p>',
+    attachmentIds: [$file->id],
+);
+```
+
+Files can be up to 10 MB and are read into memory. The type comes from the filename's
+extension; pass `contentType` to override it. Never pass `upload()` a path that came from
+user input.
+
+```php
+$nateq->files()->get($id);
+$nateq->files()->downloadUrl($id)->url; // temporary, works for anyone who has it
+$nateq->files()->delete($id);
+```
+
+## Webhooks
+
+```php
+$webhook = $nateq->webhooks()->create(
+    name: 'Order system',
+    url: 'https://example.com/webhooks/nateq',
+    events: ['…'], // event codes
+);
+
+$webhook->signingSecret; // shown only once — store it now
+```
+
+There are also `list()`, `get()`, `update()`, `delete()` and `test()`.
+
+Verify every delivery before you trust it. This needs no API key:
+
+```php
+use Illuminate\Http\Request;
+use Nateq\Sdk\Exceptions\SignatureVerificationException;
+use Nateq\Sdk\Webhook;
+
+Route::post('/webhooks/nateq', function (Request $request) {
+    try {
+        $event = Webhook::verify(
+            $request->getContent(), // the raw body, not $request->all()
+            $request->headers->all(),
+            config('services.nateq.webhook_secret'),
+        );
+    } catch (SignatureVerificationException) {
+        abort(400);
+    }
+
+    // The same delivery can arrive twice. $event->id stays the same, so skip repeats.
+    ProcessNateqEvent::dispatch($event->id, $event->event, $event->data);
+
+    return response()->noContent();
+});
+```
+
+Exclude the route from CSRF protection. Without Laravel, use `file_get_contents('php://input')`
+and `getallheaders()`.
+
+Deliveries more than 5 minutes old are rejected. Change that with `tolerance` (seconds).
+
 ## Errors
 
 Everything the SDK throws extends `NateqException`, so one `catch` covers the surface:
@@ -268,21 +464,33 @@ try {
 | `TimeoutException` | exceeded the configured timeout |
 | `ConnectionException` | DNS, TLS, socket, offline |
 | `ConfigurationException` | bad SDK setup — thrown before any request |
+| `SignatureVerificationException` | a webhook delivery that must not be trusted |
 
 No exception ever carries your API key: every message is scrubbed before it is raised,
 because framework error pages and log aggregators render these by default.
 
 ## Retries and duplicate sends
 
-Reads (`get`, `list`) are retried automatically on timeouts, 5xx, and connection
-failures, with full-jitter exponential backoff that honours `Retry-After`.
+Every call is retried on a 429, with full-jitter exponential backoff that honours
+`Retry-After`. After a timeout, 5xx, or connection failure it depends on the call:
 
-**`send()` is deliberately not.** The API has no idempotency key, so a send that fails
-*after* reaching the server may already have gone out. Replaying it could mail your
-customer twice, and the SDK will not make that decision for you.
+| Retried | Not retried |
+| --- | --- |
+| All reads | `emails()->send()`, `conversations()->reply()`, `whatsapp()->sendTemplate()` |
+| `contacts()->upsert()`, `upsertBatch()` | `contacts()->create()`, `webhooks()->create()`, `test()` |
+| `contacts()->update()`, `webhooks()->update()` | Deletes, `close()`, `reopen()` |
+
+**Messages are deliberately not.** One that fails *after* reaching the server may already
+have gone out. Replaying it could reach your customer twice, and the SDK will not make that
+decision for you.
 
 The one exception is a **429**, which the API raises during validation before anything is
 sent — so it is retried, because a duplicate is impossible.
+
+`sendTemplate()` and `contacts()->create()` accept an `idempotencyKey`. Repeating a call that
+**succeeded** with the same key returns the first result for 24 hours, so a job that runs
+twice sends once. It does not protect a call that failed with a 5xx: the API forgets the key,
+and a retry may send again.
 
 If a `send()` throws `TimeoutException` or `ServerException`, the outcome is genuinely
 unknown. Look it up before retrying:

@@ -56,4 +56,25 @@ final class Decode
 
         return array_values(array_filter($value, 'is_string'));
     }
+
+    /**
+     * Decodes a list of objects. A missing or null list is empty.
+     *
+     * @template T of object
+     *
+     * @param callable(array<string, mixed>): T $decode
+     *
+     * @return list<T>
+     */
+    public static function objects(mixed $value, callable $decode): array
+    {
+        $objects = [];
+        foreach (is_array($value) ? $value : [] as $row) {
+            if (is_array($row)) {
+                $objects[] = $decode($row);
+            }
+        }
+
+        return $objects;
+    }
 }

@@ -21,6 +21,9 @@ use Nateq\Sdk\Exceptions\ValidationException;
  */
 final class Transport
 {
+    /** Seconds allowed for a file upload, unless the client timeout is longer. */
+    private const STORAGE_TIMEOUT = 120.0;
+
     public function __construct(
         private readonly string $apiKey,
         private readonly string $baseUrl,
@@ -36,7 +39,10 @@ final class Transport
      * @param array<string, mixed>|null $body
      * @param bool $retryOnAmbiguousFailure Whether this call may be replayed after a
      *   failure where the server may already have acted (timeout, 5xx, socket error).
-     *   Only ever true for calls with no side effects.
+     *   Only ever true for calls that are safe to repeat.
+     * @param array<string, string> $headers      Extra request headers.
+     * @param list<string>          $retryOnCodes API error codes that prove this call
+     *   did nothing yet, so it may be replayed even when an ambiguous failure may not.
      *
      * @return array<string, mixed>
      */
@@ -46,11 +52,14 @@ final class Transport
         ?array $query = null,
         ?array $body = null,
         bool $retryOnAmbiguousFailure = false,
+        array $headers = [],
+        array $retryOnCodes = [],
     ): array {
         $url = $this->buildUrl($path, $query);
         $encodedBody = $body !== null ? $this->encodeBody($body) : null;
 
         $headers = [
+            ...$headers,
             // The key travels in the Authorization header only — never in the URL,
             // where it would land in access logs, Referer headers, and proxies.
             'Authorization' => 'Bearer '.$this->apiKey,
@@ -92,6 +101,7 @@ final class Transport
             $lastError = $this->toException($response);
 
             $retriable = $lastError instanceof RateLimitException
+                || in_array($lastError->errorCode, $retryOnCodes, true)
                 || ($retryOnAmbiguousFailure
                     && ($lastError instanceof ServerException || $response->status === 408));
 
@@ -105,6 +115,45 @@ final class Transport
         // @codeCoverageIgnoreStart — the loop always returns or throws.
         throw $lastError ?? new NateqException('Request failed.');
         // @codeCoverageIgnoreEnd
+    }
+
+    /**
+     * Uploads bytes to a presigned storage URL.
+     *
+     * The API key is not sent: storage is a different host. The URL is itself a
+     * temporary credential, so no exception raised here carries it, not even as
+     * the previous exception of a custom HttpClient.
+     */
+    public function putToStorage(
+        #[\SensitiveParameter]
+        string $url,
+        #[\SensitiveParameter]
+        string $contents,
+        string $contentType,
+    ): void {
+        $request = new Request('PUT', $url, ['Content-Type' => $contentType], $contents);
+
+        for ($attempt = 0; ; ++$attempt) {
+            try {
+                $status = $this->client->send($request, max($this->timeout, self::STORAGE_TIMEOUT))->status;
+                if ($status >= 200 && $status < 300) {
+                    return;
+                }
+                $message = sprintf('File storage rejected the upload with status %d.', $status);
+                $error = $status >= 500 ? new ServerException($message, $status) : new NateqException($message, $status);
+            } catch (TimeoutException) {
+                $error = new TimeoutException('Uploading to file storage timed out.');
+            } catch (ConnectionException) {
+                $error = new ConnectionException('Could not reach file storage.');
+            }
+
+            // Repeating a PUT writes the same bytes to the same key.
+            $retriable = $error->status === null || $error->status >= 500;
+            if (!$retriable || $attempt >= $this->maxRetries) {
+                throw $error;
+            }
+            $this->sleep($this->backoffDelay($attempt, null));
+        }
     }
 
     /**
@@ -150,14 +199,18 @@ final class Transport
 
         $pairs = [];
         foreach ($query ?? [] as $key => $value) {
-            if ($value === null) {
-                continue;
+            // A list repeats its key: tags[]=a&tags[]=b.
+            foreach (is_array($value) ? $value : [$value] as $item) {
+                if ($item === null) {
+                    continue;
+                }
+                // Booleans must go over the wire as true/false, not PHP's 1/"".
+                $text = is_bool($item) ? ($item ? 'true' : 'false') : (string) $item;
+                $pairs[] = rawurlencode((string) $key).'='.rawurlencode($text);
             }
-            // Booleans must go over the wire as true/false, not PHP's 1/"".
-            $pairs[$key] = is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
         }
 
-        return $pairs === [] ? $url : $url.'?'.http_build_query($pairs, '', '&', PHP_QUERY_RFC3986);
+        return $pairs === [] ? $url : $url.'?'.implode('&', $pairs);
     }
 
     /** Maps a failed response onto the matching exception type. */

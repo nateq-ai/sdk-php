@@ -21,6 +21,11 @@ use Nateq\Sdk\Nateq as NateqClient;
  * ```
  *
  * @method static \Nateq\Sdk\Resources\Emails emails()
+ * @method static \Nateq\Sdk\Resources\Contacts contacts()
+ * @method static \Nateq\Sdk\Resources\Conversations conversations()
+ * @method static \Nateq\Sdk\Resources\Files files()
+ * @method static \Nateq\Sdk\Resources\Webhooks webhooks()
+ * @method static \Nateq\Sdk\Resources\WhatsApp whatsapp()
  * @method static string apiKeyLast4()
  *
  * @see NateqClient
