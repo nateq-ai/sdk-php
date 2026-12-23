@@ -84,6 +84,10 @@ final class Files extends Resource
         $contentType ??= self::CONTENT_TYPES[strtolower(pathinfo($filename, PATHINFO_EXTENSION))]
             ?? throw new ValidationException(sprintf('Cannot tell the type of `%s`. Pass `contentType`.', $filename));
 
+        if (preg_match('/^[\x20-\x7E]+$/D', $contentType) !== 1) {
+            throw new ValidationException('`contentType` is not valid.');
+        }
+
         $size = strlen($contents);
         $target = self::data($this->transport->request('POST', '/files/presigned-upload', body: [
             'filename' => $filename,

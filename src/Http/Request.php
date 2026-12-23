@@ -10,12 +10,18 @@ use Nateq\Sdk\Exceptions\ValidationException;
 final class Request
 {
     /**
+     * The arguments are hidden from stack traces: they hold the API key, upload URLs
+     * and customer data.
+     *
      * @param array<string, string> $headers
      */
     public function __construct(
         public readonly string $method,
+        #[\SensitiveParameter]
         public readonly string $url,
+        #[\SensitiveParameter]
         public readonly array $headers = [],
+        #[\SensitiveParameter]
         public readonly ?string $body = null,
     ) {
         // A line break would let a caller-supplied value add headers of its own.

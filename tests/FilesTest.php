@@ -8,6 +8,7 @@ use Nateq\Sdk\Exceptions\ConnectionException;
 use Nateq\Sdk\Exceptions\NateqException;
 use Nateq\Sdk\Exceptions\ServerException;
 use Nateq\Sdk\Exceptions\ValidationException;
+use Nateq\Sdk\Http\Request;
 use Nateq\Sdk\Http\Response;
 use Nateq\Sdk\Tests\Support\ClientTestCase;
 
@@ -152,13 +153,24 @@ final class FilesTest extends ClientTestCase
 
     public function test_content_type_cannot_add_headers(): void
     {
-        [$nateq, $http] = $this->client([self::presigned()]);
+        [$nateq, $http] = $this->client([]);
 
         try {
             $nateq->files()->uploadContents('x', 'a.pdf', "application/pdf\r\nX-Evil: 1");
             $this->fail('expected an exception');
         } catch (ValidationException) {
-            $this->assertSame(1, $http->callCount());
+            $this->assertSame(0, $http->callCount());
+        }
+    }
+
+    public function test_a_rejected_request_keeps_its_secrets_out_of_the_trace(): void
+    {
+        try {
+            new Request('PUT', self::URL, ['Authorization' => "Bearer topsecret\n"], 'topsecret');
+            $this->fail('expected an exception');
+        } catch (ValidationException $e) {
+            $args = $e->getTrace()[0]['args'] ?? [];
+            $this->assertStringNotContainsString('topsecret', print_r($args, true));
         }
     }
 }
