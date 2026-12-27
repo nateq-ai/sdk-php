@@ -11,7 +11,8 @@ final class WhatsApp extends Resource
 {
     /**
      * Sends an approved template, which can start a conversation. Returns the WhatsApp
-     * message id. Needs the `templates:write` scope.
+     * message id. Needs the `templates:send` scope
+     * (`templates:write` includes it).
      *
      * The message appears in the inbox, on the contact's open WhatsApp conversation or a new
      * one. To answer in an existing conversation, use {@see Conversations::reply()}.

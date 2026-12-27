@@ -12,7 +12,8 @@ use Nateq\Sdk\Types\Message;
 /**
  * Conversations on every channel. Reachable at `$nateq->conversations()`.
  *
- * Reading needs the `conversations:read` scope, everything else `conversations:write`.
+ * Reading needs the `conversations:read` scope, replying `conversations:send`, and everything
+ * else `conversations:write`, which includes replying.
  */
 final class Conversations extends Resource
 {
