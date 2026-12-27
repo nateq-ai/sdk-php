@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/nateq-ai/sdk-php/compare/v0.3.0...v0.3.1) (2026-12-27)
+
+
+### Documentation
+
+* name the scopes for sending templates and for webhook events ([#5](https://github.com/nateq-ai/sdk-php/issues/5)) ([7053cda](https://github.com/nateq-ai/sdk-php/commit/7053cda8c10930cce4b3b4c502de3a35303b09bf))
+
 ## [0.3.0](https://github.com/nateq-ai/sdk-php/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
