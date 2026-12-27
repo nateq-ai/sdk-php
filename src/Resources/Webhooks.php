@@ -9,7 +9,9 @@ use Nateq\Sdk\Types\Page;
 use Nateq\Sdk\Types\WebhookEndpoint;
 
 /**
- * Webhook subscriptions. Reachable at `$nateq->webhooks()`. Needs the `webhooks:manage` scope.
+ * Webhook subscriptions. Reachable at `$nateq->webhooks()`. Needs the `webhooks:manage` scope,
+ * and the read scope of each event a webhook subscribes to, such as `tickets:read` for
+ * `ticket.created`.
  *
  * To check a delivery you received, use {@see \Nateq\Sdk\Webhook::verify()}.
  */

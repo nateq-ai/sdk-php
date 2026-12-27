@@ -102,10 +102,10 @@ you use:
 | `contacts:write` | Creating, updating and deleting contacts |
 | `conversations:read` | Reading conversations and messages |
 | `conversations:write` | Replying, closing, reopening |
-| `templates:write` | Sending WhatsApp templates |
+| `templates:send` | Sending WhatsApp templates (`templates:write` also does, but can edit and delete them too) |
 | `files:read` | Looking files up, download links |
 | `files:write` | Uploading and deleting files |
-| `webhooks:manage` | Everything under `webhooks()` |
+| `webhooks:manage` | Everything under `webhooks()`, with the read scope of each event you subscribe to |
 
 Put it in your environment:
 
@@ -387,13 +387,15 @@ $nateq->files()->delete($id);
 $webhook = $nateq->webhooks()->create(
     name: 'Order system',
     url: 'https://example.com/webhooks/nateq',
-    events: ['…'], // event codes
+    events: ['ticket.created'], // event codes
 );
 
 $webhook->signingSecret; // shown only once — store it now
 ```
 
 There are also `list()`, `get()`, `update()`, `delete()` and `test()`.
+
+A webhook delivers customer data, so besides `webhooks:manage` the key needs the read scope of every event it subscribes to, such as `tickets:read` for `ticket.created`. `GET /api/v1/webhooks/events` lists the `requiredScope` of each event. Events without one can only be set up in the Nateq app.
 
 Verify every delivery before you trust it. This needs no API key:
 
