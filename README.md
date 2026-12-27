@@ -101,6 +101,7 @@ you use:
 | `contacts:read` | Listing contacts |
 | `contacts:write` | Creating, updating and deleting contacts |
 | `conversations:read` | Reading conversations and messages |
+| `conversations:send` | Replying |
 | `conversations:write` | Replying, closing, reopening |
 | `templates:send` | Sending WhatsApp templates (`templates:write` also does, but can edit and delete them too) |
 | `files:read` | Looking files up, download links |
